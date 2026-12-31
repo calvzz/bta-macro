@@ -2,6 +2,14 @@
   "required": true,
   "package": "btamacro.mixin",
   "compatibilityLevel": "JAVA_17",
-  "client": ["MinecraftMixin", "PlayerInputMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "client": [
+    "I18nMixin",
+    "MinecraftMixin",
+    "OptionsPagesMixin",
+    "PlayerInputMixin",
+    "ScreenInventoryMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

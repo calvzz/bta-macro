@@ -41,7 +41,7 @@ public final class Bot {
 	private volatile boolean menuPressed;
 
 	/** A key press from the game's own key events (see PlayerInputMixin). */
-	public void onKey(int key, boolean pressed) { if (pressed && key == MENU_KEY) menuPressed = true; }
+	public void onKey(int key, boolean pressed) { if (pressed && Keys.MENU.isKeyboardKey(key)) menuPressed = true; }
 	private PlayerLocal lastPlayer;
 	private int joinTicks = -1;
 	private int lastHealth = -1;
@@ -63,14 +63,14 @@ public final class Bot {
 
 	/** Called at the start of every client tick. */
 	public void onTick(Minecraft mc) {
-		boolean down = mc.currentScreen == null && mc.thePlayer != null && Keyboard.isKeyDown(MENU_KEY);
+		boolean down = mc.currentScreen == null && mc.thePlayer != null && Keys.MENU.isPressed();
 		if (((down && !keyWasDown) || menuPressed) && mc.currentScreen == null && mc.thePlayer != null) mc.displayScreen(new MacroScreen());
 		menuPressed = false;
 		keyWasDown = down;
 
 		PlayerLocal p = mc.thePlayer;
 		if (p != lastPlayer) { lastPlayer = p; joinTicks = 0; }
-		if (p != null && joinTicks >= 0 && ++joinTicks > 60) { joinTicks = -1; say("BTA Macros loaded. Press K for the menu."); }
+		if (p != null && joinTicks >= 0 && ++joinTicks > 60) { joinTicks = -1; say("BTA Macros loaded. Press " + Keys.name() + " (change it in Options > Controls), or use the Macros button in your inventory."); }
 		if (running()) {
 			if (p == null || mc.currentWorld == null) stop("you left the world");
 			else {

@@ -11,11 +11,15 @@ Some servers don't allow macros, so check the rules first.
 1. Make a Fabric (Babric) BTA 8.0.1 instance in Prism Launcher or MultiMC. Turnip Labs' instance is at
    <https://github.com/Turnip-Labs/bta-fabric-instance-repo>.
 2. Put `dist/bta-macro-1.0.0.jar` in the instance's `mods` folder.
-3. Start the game, load your world, and press **K**.
+3. Start the game and load your world. Chat says "BTA Macros loaded". Open the menu either way:
+   - the **Macros** button above your inventory (press E), or
+   - the key, **K** by default. Change it in **Options > Controls > BTA Macros > Open BTA Macros menu**.
+
+![The Macros button above the inventory](../docs/mod-inventory-button.png)
 
 ## Using it
 
-Press **K** for the menu and pick a macro:
+Open the menu and pick a macro:
 
 | Button | What it does |
 |---|---|
@@ -66,7 +70,8 @@ furnace. A stack of marble takes about 5½ minutes, so run **Limestone -> marble
   A single quick tap of K opens the menu, and clicking **Limestone -> marble** filled both blast furnaces,
   which then made marble.
 
-If K does nothing and you don't see the "loaded" message, the mod isn't being loaded. Check that the
+If there's no "BTA Macros loaded" message, no Macros button in the inventory and no BTA Macros entry in
+Controls, the mod isn't being loaded. Check that the
 instance is a Fabric (Babric) one and that the jar is in its `mods` folder.
 
 ## Building
