@@ -11,11 +11,15 @@ chests and furnaces, and clicks slots, just as you would. Nothing edits save fil
 ## Chests
 - **White dyed chests** hold the cobbled limestone. Limestone is taken from them.
 - **Marble goes into any white chest**, including ones that also hold limestone.
-- **Black dyed chests** hold the charcoal and charcoal blocks. Fuel is taken from them.
+- **Black dyed chests** hold the charcoal and charcoal blocks (and other fuel). Fuel is taken from them, and spare fuel goes back.
 
 ## Furnaces
-- Limestone and basalt are smelted in furnaces; marble is made in blast furnaces (cobbled limestone), fuelled
-  with nether coal (blast furnaces don't burn charcoal in BTA 8.0.1).
+- **Limestone fills the blast furnaces first** (that makes marble), then the rest goes to the regular furnaces
+  (that makes limestone). Basalt only uses regular furnaces.
+- A blast furnace gets **one stack** of cobbled limestone, up to 64, in its first input slot only. If its second
+  input slot has anything in it, it is skipped, because it won't smelt that way.
+- Blast furnace fuel: nether coal, olivine blocks, nether coal blocks, then olivine (the only things it burns),
+  from any chest, black ones first. With none of those around, blast furnaces are skipped.
 - Cobble is shared out evenly between the furnaces, up to 64 each, so they finish together.
 - Skipped furnaces: one smelting something else; one with a different item, or a full stack, in its output.
 - **Idle furnaces only** (nothing burning, nothing cooking): charcoal in the output slot is taken out and used
@@ -25,6 +29,14 @@ chests and furnaces, and clicks slots, just as you would. Nothing edits save fil
   - otherwise in a furnace with nothing else to do, fuelled with charcoal, then planks, then, if there is
     nothing else, some of the logs themselves.
 - Running furnaces are never touched.
+
+## Trommels
+- Takes everything a trommel can sift (sand, gravel, dirt, scorched and rich scorched dirt, mud, clay blocks,
+  soul sand, brimsand, sulfur blocks) out of the chests, but not the black ones, and shares it out evenly over the
+  trommels' 4 input slots, up to 64 each.
+- Fuel comes from the black chests: just enough for what each trommel holds (2.5 s per item), using whichever
+  fuel wastes the least. A fuel slot holding something else is left alone.
+- What it sifts out goes into a chest the trommel faces, or onto the ground if there isn't one.
 
 ## Baskets
 - Same priorities as before: closest and fullest first, then purest (only limestone, only lapis, ...).

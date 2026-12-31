@@ -8,6 +8,11 @@ public final class Ids {
 	public static final int CHEST_LEGACY = 680, CHEST_LEGACY_PAINTED = 681, CHEST = 682, CHEST_PAINTED = 683;
 	public static final int FURNACE_IDLE = 660, FURNACE_ACTIVE = 661, BLAST_IDLE = 662, BLAST_ACTIVE = 663;
 	public static final int BASKET = 900;
+	public static final int TROMMEL_IDLE = 670, TROMMEL_ACTIVE = 671;
+	/** What a trommel sifts, if the game's recipe list can't be read: dirt, scorched dirt, rich scorched dirt, mud,
+	 *  sand, gravel, clay block, soul sand, brimsand, sulfur block. */
+	public static final int[] TROMMEL_INPUTS = {220, 221, 222, 225, 250, 251, 760, 810, 1085, 1098};
+	public static final int TROMMEL_TICKS = 50;   // one item sifted every 2.5 s while fuelled
 
 	// items (id, damage)
 	public static final Key COBBLE_LIMESTONE = new Key(13, 0), LIMESTONE = new Key(3, 0);

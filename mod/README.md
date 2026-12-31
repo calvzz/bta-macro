@@ -20,13 +20,14 @@ Press **K** for the menu and pick a macro:
 | Button | What it does |
 |---|---|
 | Baskets -> chests | Empties the baskets near you into the chests near you. |
-| Limestone -> furnaces | Cobbled limestone from the white chests into the furnaces. |
+| Limestone -> furnaces | Cobbled limestone from the white chests: the blast furnaces first (marble), then the furnaces. |
 | Basalt -> furnaces | Cobbled basalt from the chests into the furnaces. |
-| Limestone -> marble (blast furnaces) | Cobbled limestone from the white chests into the blast furnaces, fuelled with nether coal. |
+| Limestone -> marble (blast furnaces) | Cobbled limestone from the white chests into the blast furnaces, fuelled with nether coal or olivine blocks. |
 | Collect marble -> white chests | Takes the finished marble out of the blast furnaces and puts it in the white chests. |
+| Sand, gravel, dirt... -> trommels | Everything a trommel can sift, from the chests into the trommels, with fuel from the black chests. |
 
 The menu also has these settings:
-- **Fuel:** whether to fuel the furnaces. Fuel comes from the black chests, plus nether coal from any chest for blast furnaces.
+- **Fuel:** whether to fuel the furnaces. Fuel comes from the black chests, plus nether coal or olivine from any chest for blast furnaces.
 - **Collect:** take finished items out first.
 - **Radius:** 8, 16, 24 or 32 blocks.
 - **Stop.**
@@ -55,6 +56,11 @@ furnace. A stack of marble takes about 5½ minutes, so run **Limestone -> marble
   - **Blocked path:** with the furnaces walled off, it said so in chat and logged off, and the server showed the disconnect.
   - **Baskets:** it skipped the dump basket and moved 200 lapis and 5 limestone from the pure basket into a chest.
   - **Menu:** K opens the menu.
+  - **Trommels:** it put 50 sand and 15 gravel into each of two trommels, fuelled each with 3 charcoal, and returned the
+    rest of the charcoal to the black chest. Both trommels were burning and sifting.
+  - **Limestone, blast furnaces first:** with olivine blocks and no nether coal in the black chest, it put 64 cobbled
+    limestone and 4 olivine blocks into each blast furnace, and the other 40 into the three furnaces. Both blast
+    furnaces made marble.
 - **Real loader:** the jar was also run through BTA's own Fabric loader (`0.18.4-bta.11`), the same one a
   Turnip Labs BTA instance uses. On joining a world, chat says "BTA Macros loaded. Press K for the menu."
   A single quick tap of K opens the menu, and clicking **Limestone -> marble** filled both blast furnaces,

@@ -28,18 +28,108 @@ public final class Planner {
 	public static final Object[][] FURNACE_FUELS = {   // key, burn ticks, in order of use
 		{Ids.CHARCOAL_BLOCK, 12800}, {Ids.CHARCOAL, 1600}, {Ids.NETHER_COAL_BLOCK, 25600},
 		{Ids.NETHER_COAL, 6400}, {Ids.COAL, 1600}, {Ids.COAL_BLOCK, 12800}};
-	public static final Object[][] BLAST_FUELS = {{Ids.NETHER_COAL, 1600}, {Ids.NETHER_COAL_BLOCK, 12800}};
+	public static final Object[][] BLAST_FUELS = {{Ids.NETHER_COAL, 1600}, {Ids.OLIVINE_BLOCK, 1600},
+		{Ids.NETHER_COAL_BLOCK, 12800}, {Ids.OLIVINE, 200}};   // all a blast furnace burns
 	static final Object[][] OLIVINE_FUELS = {{Ids.OLIVINE_BLOCK, 1600}, {Ids.OLIVINE, 200}};
 
 	private final List<Box> chests;
 	private int freeSlots;
+
+	private Planner(List<Box> chests, int freeSlots) { this.chests = chests; this.freeSlots = freeSlots; }
+
+	/**
+	 * Trommels: everything they can sift comes out of the chests (not the black ones) and is shared out evenly,
+	 * 4 input slots of up to 64 each; then each trommel gets enough fuel from the black chests for what it holds.
+	 */
+	public static Planner trommels(List<Box> trommels, List<Box> chests, boolean fuel, int freeSlots,
+	                               java.util.function.Predicate<Key> sifts, java.util.function.ToIntFunction<Key> burnTicks) {
+		Planner p = new Planner(chests, freeSlots);
+		List<Box> sources = p.notColour(Ids.BLACK), black = p.colour(Ids.BLACK);
+		// what there is to sift, most first
+		Map<Key, Integer> supply = new LinkedHashMap<>();
+		for (Box c : sources) for (int i = 0; i < c.keys.length; i++) if (c.keys[i] != null && c.counts[i] > 0 && sifts.test(c.keys[i])) supply.merge(c.keys[i], c.counts[i], Integer::sum);
+		List<Key> kinds = new ArrayList<>(supply.keySet());
+		kinds.sort(Comparator.comparing(k -> -supply.get(k)));
+		List<Box> usable = new ArrayList<>();
+		for (Box t : trommels) {
+			boolean ok = true;
+			for (int s = 0; s < 4; s++) { Key k = t.key(s); if (k != null && !sifts.test(k)) { p.notes.add(t.name() + " has " + k + " in it, which it can't sift; skipped"); ok = false; break; } }
+			if (ok) usable.add(t);
+		}
+		int carry = Math.max(0, (freeSlots - 4) * 64);   // keep 4 slots for fuel
+		int total = 0; for (int n : supply.values()) total += n;
+		if (total > carry) p.notes.add("only carrying " + carry + " this round (inventory space)");
+		Map<Box, int[]> give = new HashMap<>();            // per trommel: amount added to each of the 4 slots
+		Map<Box, Key[]> slotKey = new HashMap<>();
+		for (Box t : usable) { give.put(t, new int[4]); Key[] ks = new Key[4]; for (int s = 0; s < 4; s++) ks[s] = t.key(s); slotKey.put(t, ks); }
+		int left = carry;
+		for (Key k : kinds) {
+			int have = supply.get(k), placed = 0;
+			while (placed < have && left > 0) {
+				Box best = null; int bestSlot = -1, bestLoad = Integer.MAX_VALUE;
+				for (Box t : usable) {
+					int load = 0; for (int s = 0; s < 4; s++) load += t.count(s) + give.get(t)[s];
+					int slot = -1;
+					for (int s = 0; s < 4 && slot < 0; s++) if (k.equals(slotKey.get(t)[s]) && t.count(s) + give.get(t)[s] < 64) slot = s;
+					for (int s = 0; s < 4 && slot < 0; s++) if (slotKey.get(t)[s] == null) slot = s;
+					if (slot >= 0 && load < bestLoad) { best = t; bestSlot = slot; bestLoad = load; }
+				}
+				if (best == null) break;
+				slotKey.get(best)[bestSlot] = k;
+				give.get(best)[bestSlot]++; placed++; left--;
+			}
+			if (placed > 0) p.takeFrom(sources, k, placed);
+		}
+		for (Box t : usable) {
+			for (int s = 0; s < 4; s++) {
+				int n = give.get(t)[s];
+				if (n == 0) continue;
+				Key k = slotKey.get(t)[s];
+				p.deliveries.add(new Move(t, s, k, n));
+				t.set(s, k, t.count(s) + n);
+				p.notes.add(n + " " + k + " -> " + t.name());
+			}
+		}
+		if (supply.isEmpty()) p.notes.add("nothing a trommel can sift in the chests (sand, gravel, dirt, mud, clay, soul sand, brimsand, sulfur)");
+		// fuel
+		if (fuel) for (Box t : usable) {
+			int load = 0; for (int s = 0; s < 4; s++) load += t.count(s);
+			if (load == 0) continue;
+			Key fk = t.key(t.fuel());
+			int fb = fk != null ? burnTicks.applyAsInt(fk) : 0;
+			if (fk != null && fb == 0) { p.notes.add(t.name() + " has " + fk + " as fuel, left alone"); continue; }
+			int need = load * Ids.TROMMEL_TICKS - (fk != null ? t.count(t.fuel()) * fb : 0);
+			if (need <= 0) continue;
+			boolean got = false;
+			List<Key> fuels = new ArrayList<>();
+			for (Object[] o : FURNACE_FUELS) fuels.add((Key) o[0]);
+			for (Box c : black) for (Key k : c.keys) if (k != null && !fuels.contains(k) && burnTicks.applyAsInt(k) > 0) fuels.add(k);   // any other fuel in a black chest
+			final int needF = need;   // least wasted burn time first (a trommel only needs 2.5 s per item)
+			fuels.sort(Comparator.comparingInt(k -> { int b = burnTicks.applyAsInt(k); if (b <= 0 || p.available(black, k) == 0) return Integer.MAX_VALUE;
+				int n = Math.min(64, (needF + b - 1) / b); return n * b >= needF ? n * b - needF : 1_000_000 + needF - n * b; }));
+			for (Key k : fuels) {
+				if (fk != null && !fk.equals(k)) continue;
+				int b = burnTicks.applyAsInt(k);
+				if (b <= 0) continue;
+				int want = Math.min(64 - t.count(t.fuel()), (need + b - 1) / b);
+				int n = p.takeFrom(black, k, want);
+				if (n == 0) continue;
+				p.deliveries.add(new Move(t, t.fuel(), k, n));
+				t.set(t.fuel(), k, t.count(t.fuel()) + n);
+				p.notes.add(n + " " + k + " -> " + t.name() + " as fuel (" + mins(load * Ids.TROMMEL_TICKS) + " of sifting)");
+				got = true; break;
+			}
+			if (!got) p.notes.add("no fuel in the black chests for " + t.name());
+		}
+		return p;
+	}
 
 	public Planner(Mode mode, List<Box> furnaces, List<Box> blasts, List<Box> chests, boolean fuel, boolean collect, int freeSlots) {
 		this.chests = chests;
 		this.freeSlots = freeSlots;
 		boolean marble = mode == Mode.MARBLE || mode == Mode.COLLECT_MARBLE;
 		Key in = mode == Mode.BASALT ? Ids.COBBLE_BASALT : Ids.COBBLE_LIMESTONE;
-		Key out = marble ? Ids.MARBLE : mode == Mode.BASALT ? Ids.BASALT : Ids.LIMESTONE;
+		Key out0 = marble ? Ids.MARBLE : mode == Mode.BASALT ? Ids.BASALT : Ids.LIMESTONE;
 		List<Box> white = colour(Ids.WHITE), black = colour(Ids.BLACK);
 		boolean woodMode = fuel && mode != Mode.COLLECT_MARBLE && !marble;
 		Set<Box> emptiedOutput = new HashSet<>();
@@ -57,11 +147,15 @@ public final class Planner {
 		}
 
 		// 1. collect finished items
+		boolean blastFirst = mode == Mode.LIMESTONE && !blasts.isEmpty();   // limestone: blast furnaces (marble) come first
+		List<Box> targets = new ArrayList<>();
+		if (blastFirst) targets.addAll(blasts);
+		targets.addAll(furnaces);
 		if (collect || mode == Mode.COLLECT_MARBLE) {
-			for (Box f : furnaces) {
+			for (Box f : targets) {
 				Key ok = f.key(f.output());
 				if (ok == null || emptiedOutput.contains(f)) continue;
-				if (marble && white.isEmpty()) { notes.add(f.count(f.output()) + " " + ok + " stays in " + f.name() + " (no white chest nearby)"); continue; }
+				if (Ids.MARBLE.equals(ok) && white.isEmpty()) { notes.add(f.count(f.output()) + " " + ok + " stays in " + f.name() + " (no white chest nearby)"); continue; }
 				takeOut(f, f.output(), "finished, goes into a " + (Ids.MARBLE.equals(ok) ? "white " : "") + "chest");
 			}
 		}
@@ -74,8 +168,14 @@ public final class Planner {
 		// 2. share the cobble out evenly
 		List<Box> sources = new ArrayList<>(mode == Mode.BASALT ? notColour(Ids.BLACK) : white);
 		List<Box> usable = new ArrayList<>();
-		for (Box f : furnaces) {
+		boolean blastFuel = !fuel;   // with Fuel off we don't check
+		for (Object[] o : BLAST_FUELS) if (available(chests, (Key) o[0]) > 0) blastFuel = true;
+		for (Box f : targets) {
 			Key ik = f.key(f.input()), ok = f.key(f.output());
+			Key out = f.type == Box.Type.BLAST && in.equals(Ids.COBBLE_LIMESTONE) ? Ids.MARBLE : out0;
+			if (blastFirst && f.type == Box.Type.BLAST && !blastFuel && burn(BLAST_FUELS, f.key(f.fuel())) == 0 && f.count(f.input()) == 0) {
+				notes.add(f.name() + " skipped: no nether coal or olivine in the chests"); continue;
+			}
 			Key second = f.type == Box.Type.BLAST ? f.key(1) : null;
 			if ((ik != null && !ik.equals(in)) || second != null) { notes.add(f.name() + " is busy with " + (second != null ? second : ik) + ", skipped"); continue; }
 			if (ok != null && !ok.equals(out)) { notes.add(f.name() + " has " + ok + " in its output slot, skipped"); continue; }
@@ -90,7 +190,10 @@ public final class Planner {
 		int left = supply;
 		while (left > 0) {
 			Box best = null;
+			boolean blastRoom = false;
+			if (blastFirst) for (Box f : usable) if (f.type == Box.Type.BLAST && f.count(f.input()) + give.getOrDefault(f, 0) < 64) blastRoom = true;
 			for (Box f : usable) {
+				if (blastRoom && f.type != Box.Type.BLAST) continue;   // fill the blast furnaces before the furnaces
 				int have = f.count(f.input()) + give.getOrDefault(f, 0);
 				if (have >= 64) continue;
 				if (best == null || have < best.count(best.input()) + give.getOrDefault(best, 0)) best = f;
@@ -112,11 +215,11 @@ public final class Planner {
 
 		// 3. fuel
 		if (fuel) {
-			boolean blastMode = marble;
-			Object[][] fuels = blastMode ? BLAST_FUELS : FURNACE_FUELS;
-			List<Box> fuelChests = new ArrayList<>(black);
-			if (blastMode) for (Box c : chests) if (!fuelChests.contains(c)) fuelChests.add(c);   // nether coal from any chest
 			for (Box f : usable) {
+				boolean blastMode = f.type == Box.Type.BLAST;
+				Object[][] fuels = blastMode ? BLAST_FUELS : FURNACE_FUELS;
+				List<Box> fuelChests = new ArrayList<>(black);
+				if (blastMode) for (Box c : chests) if (!fuelChests.contains(c)) fuelChests.add(c);   // nether coal / olivine from any chest
 				int todo = f.count(f.input());
 				if (todo == 0) continue;
 				Key fk = f.key(f.fuel());
@@ -140,7 +243,7 @@ public final class Planner {
 					notes.add(n + " " + k + " -> " + f.name() + " as fuel");
 					got = true; break;
 				}
-				if (!got) notes.add("no " + (blastMode ? "nether coal" : "charcoal or coal") + " for " + f.name());
+				if (!got) notes.add("no " + (blastMode ? "nether coal or olivine" : "charcoal or coal") + " for " + f.name());
 			}
 		}
 
@@ -266,7 +369,7 @@ public final class Planner {
 	public static List<Box> destinations(Key k, List<Box> chests) {
 		List<Box> holds = new ArrayList<>(), empty = new ArrayList<>(), any = new ArrayList<>();
 		boolean isFuel = k.equals(Ids.CHARCOAL) || k.equals(Ids.CHARCOAL_BLOCK) || k.equals(Ids.COAL) || k.equals(Ids.COAL_BLOCK)
-			|| k.equals(Ids.NETHER_COAL) || k.equals(Ids.NETHER_COAL_BLOCK);
+			|| k.equals(Ids.NETHER_COAL) || k.equals(Ids.NETHER_COAL_BLOCK) || k.equals(Ids.OLIVINE) || k.equals(Ids.OLIVINE_BLOCK);
 		for (Box c : chests) {
 			if (k.equals(Ids.MARBLE) || k.equals(Ids.COBBLE_LIMESTONE)) { if (c.colour != Ids.WHITE) continue; }   // marble and cobble: white chests
 			else if (isFuel) { if (c.colour != Ids.BLACK) continue; }                                               // fuel: black chests

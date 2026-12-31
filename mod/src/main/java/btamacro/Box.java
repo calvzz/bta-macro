@@ -2,7 +2,7 @@ package btamacro;
 
 /** What we know about one chest, furnace or blast furnace: where it is and what is in its slots. */
 public final class Box {
-	public enum Type { CHEST, FURNACE, BLAST, BASKET }
+	public enum Type { CHEST, FURNACE, BLAST, BASKET, TROMMEL }
 
 	public final Type type;
 	public final int x, y, z;
@@ -19,7 +19,7 @@ public final class Box {
 
 	// slot layout
 	public int input() { return 0; }
-	public int fuel() { return type == Type.BLAST ? 2 : 1; }
+	public int fuel() { return type == Type.TROMMEL ? 4 : type == Type.BLAST ? 2 : 1; }
 	public int output() { return type == Type.BLAST ? 3 : 2; }
 	public int cookTicks() { return type == Type.BLAST ? 100 : 200; }
 
@@ -59,6 +59,7 @@ public final class Box {
 			case CHEST: return (colour >= 0 ? Ids.COLOURS[colour] + " " : "") + "chest " + where();
 			case BLAST: return "blast furnace " + where();
 			case BASKET: return "basket " + where();
+			case TROMMEL: return "trommel " + where();
 			default: return "furnace " + where();
 		}
 	}

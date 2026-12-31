@@ -14,7 +14,7 @@ Limestone and basalt only use furnaces, and marble only uses blast furnaces.
 
   --fuel      fuel the furnaces from whichever chests have fuel, enough for what is in them:
                 furnaces:       charcoal blocks, then charcoal, then nether coal blocks, nether coal, coal, coal blocks
-                blast furnaces: nether coal, then nether coal blocks (the only things blast furnaces burn)
+                blast furnaces: nether coal, olivine blocks, nether coal blocks, then olivine (the only things they burn)
               A fuel slot holding something else is left alone.
   --collect   first take whatever is finished out of the output slots and put it in chests.
   --collect-only   only do that; don't refill anything. Use it once the smelting is done.
@@ -58,7 +58,7 @@ class BlastFurnace(Furnace):
     OTHER_INPUTS = (1,)             # a one-ingredient recipe needs the second input slot empty
     COOK = 100
     KIND = 'blast furnace'
-    FUELS = [((16488, 0), 1600), ((436, 0), 12800)]   # nether coal, nether coal block
+    FUELS = [((16488, 0), 1600), ((439, 0), 1600), ((436, 0), 12800), ((16513, 0), 200)]   # nether coal, olivine block, nether coal block, olivine
 
 
 MATERIALS = {   # name: (input (id, damage), output (id, damage), furnace class, tile entity ids)
@@ -299,7 +299,7 @@ def main(argv=None):
                     print('  %5d %-22s %s -> %s %-14s fuel' % (got, iname(key), ' + '.join(sorted(src)), F.KIND, f.where()))
                     break
             if not got:
-                print('        no %s fuel in the chests for %s %s' % ('nether coal' if F is BlastFurnace else 'charcoal or coal', F.KIND, f.where()))
+                print('        no %s fuel in the chests for %s %s' % ('nether coal or olivine' if F is BlastFurnace else 'charcoal or coal', F.KIND, f.where()))
 
     # 4. the wood taken out makes more charcoal, in furnaces with nothing else to do.
     #    Fuel for that: charcoal if there is any, otherwise planks, otherwise some of the logs themselves.

@@ -1,6 +1,6 @@
 """Live test world for the client mod. Everything sits in chunk (1,1): a flat stone floor at y=69, a wall at z=23
 with a gap at the east end, chests north of it and furnaces south of it, and the player starting south of it.
-Usage: make_live_world.py <source BTA world> <output world> [blocked]
+Usage: make_live_world.py <source BTA world> <output world> [blocked|baskets|trommels]
 'blocked' closes the gap in the wall, so there is no way from the furnaces to the chests."""
 import os, sys, shutil, gzip
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
@@ -12,6 +12,7 @@ from btamacro.containers import new_stack
 src, out = sys.argv[1], sys.argv[2]
 blocked = len(sys.argv) > 3 and sys.argv[3] == 'blocked'
 with_baskets = len(sys.argv) > 3 and sys.argv[3] == 'baskets'   # a pure lapis basket and a dump basket
+with_trommels = len(sys.argv) > 3 and sys.argv[3] == 'trommels'  # two trommels, sand and gravel, olivine instead of nether coal
 shutil.rmtree(out, ignore_errors=True)
 os.makedirs(os.path.join(out, 'dimensions', '0', 'region'))
 shutil.copy(os.path.join(src, 'level.dat'), out)
@@ -69,6 +70,9 @@ for k, name, root in r.chunks():
         (23, 18, PAINTED, BLACK << 4, [(0, 16391, 1, 20), (1, 440, 0, 2), (2, 16488, 0, 10)]),  # black: charcoal, charcoal blocks, nether coal
         (25, 18, CHEST, 0, []),                                                               # plain, empty
     ]
+    if with_trommels:
+        chests[2] = (23, 18, PAINTED, BLACK << 4, [(0, 16391, 1, 20), (1, 440, 0, 2), (2, 439, 0, 10)])   # black: olivine blocks, no nether coal
+        chests[3] = (25, 18, CHEST, 0, [(0, 250, 0, 64), (1, 250, 0, 36), (2, 251, 0, 30)])              # plain: 100 sand, 30 gravel
     tes = []
     for x, z, bid, meta, stacks in chests:
         set_block(lvl, x, 70, z, bid, meta | 2)
@@ -82,6 +86,10 @@ for k, name, root in r.chunks():
     for x, z, bid, stacks in furn:
         set_block(lvl, x, 70, z, bid, 2)
         tes.append(te('minecraft:furnace' if bid == FURNACE else 'minecraft:furnace_blast', x, 70, z, stacks))
+    if with_trommels:
+        for x in (18, 21):
+            set_block(lvl, x, 70, 25, 670, 2)
+            tes.append(te('minecraft:trommel', x, 70, 25, []))
     if with_baskets:
         def basket(x, z, entries):
             set_block(lvl, x, 70, z, 900, 0)

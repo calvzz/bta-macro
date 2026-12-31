@@ -429,6 +429,8 @@ public final class Bot {
 							box = new Box(Box.Type.FURNACE, x, y, z, -1, id == Ids.FURNACE_IDLE);
 						} else if ((id == Ids.BLAST_IDLE || id == Ids.BLAST_ACTIVE) && want.contains(Box.Type.BLAST)) {
 							box = new Box(Box.Type.BLAST, x, y, z, -1, id == Ids.BLAST_IDLE);
+						} else if ((id == Ids.TROMMEL_IDLE || id == Ids.TROMMEL_ACTIVE) && want.contains(Box.Type.TROMMEL)) {
+							box = new Box(Box.Type.TROMMEL, x, y, z, -1, id == Ids.TROMMEL_IDLE);
 						} else if (id == Ids.BASKET && want.contains(Box.Type.BASKET)) {
 							box = new Box(Box.Type.BASKET, x, y, z, -1, true);
 							readBasket(w, box);
@@ -490,7 +492,7 @@ public final class Bot {
 			for (Box b : all) (b.type == Box.Type.CHEST ? chests : b.type == Box.Type.FURNACE ? furnaces : blasts).add(b);
 			List<Box> mine = marble ? blasts : furnaces;
 			say("found " + chests.size() + " chests, " + furnaces.size() + " furnaces, " + blasts.size() + " blast furnaces within " + RADIUS + " blocks");
-			if (mine.isEmpty()) { say("no " + (marble ? "blast furnaces" : "furnaces") + " nearby"); return; }
+			if (mine.isEmpty() && !(mode == Planner.Mode.LIMESTONE && !blasts.isEmpty())) { say("no " + (marble ? "blast furnaces" : "furnaces") + " nearby"); return; }
 
 			Map<Key, Integer> baseline = inventoryCounts();
 			status = "checking the furnaces";
@@ -498,7 +500,7 @@ public final class Bot {
 			boolean woodMode = fuel && !marble;
 			boolean wood = false;
 			for (Box f : mine) if (f.idle && (Ids.isWood(f.key(f.fuel())) || Ids.CHARCOAL.equals(f.key(f.output())))) wood = true;
-			if (woodMode && wood) survey(blasts);
+			if (mode == Planner.Mode.LIMESTONE || (woodMode && wood)) survey(blasts);   // limestone fills blast furnaces first
 			status = "checking the chests";
 			List<Box> toCheck = new ArrayList<>();
 			for (Box c : chests) {
@@ -508,12 +510,12 @@ public final class Bot {
 			}
 			survey(toCheck);
 			if (marble && fuel && mode == Planner.Mode.MARBLE) {         // nether coal can be in any chest
-				int nc = 0; for (Box c : chests) if (c.seen) nc += c.total(Ids.NETHER_COAL) + c.total(Ids.NETHER_COAL_BLOCK);
+				int nc = 0; for (Box c : chests) if (c.seen) for (Object[] o : Planner.BLAST_FUELS) nc += c.total((Key) o[0]);
 				if (nc == 0) { List<Box> rest = new ArrayList<>(); for (Box c : chests) if (!c.seen) rest.add(c); survey(rest); }
 			}
 			List<Box> seenChests = new ArrayList<>(); for (Box c : chests) if (c.seen) seenChests.add(c);
 
-			Planner plan = new Planner(mode, mine, woodMode ? blasts : Collections.emptyList(), seenChests, fuel && mode != Planner.Mode.COLLECT_MARBLE, collect, freeInventorySlots());
+			Planner plan = new Planner(mode, mine, woodMode || mode == Planner.Mode.LIMESTONE ? blasts : Collections.emptyList(), seenChests, fuel && mode != Planner.Mode.COLLECT_MARBLE, collect, freeInventorySlots());
 			for (String n : plan.notes) say("  " + n);
 			if (plan.nothingToDo()) { say("nothing to do"); return; }
 			execute(plan, seenChests, baseline);
@@ -602,6 +604,51 @@ public final class Bot {
 			}
 			close();
 		}
+	}
+
+	// ---------------------------------------------------------------- chests -> trommels
+
+	/** Whether a trommel can sift this, by the game's own trommel recipes. */
+	static boolean sifts(Key k) {
+		try {
+			ItemStack st = new ItemStack(k.id, 1, k.meta);
+			List<?> rs = net.minecraft.core.data.registry.Registries.RECIPES.getAllTrommelRecipes();
+			if (rs != null && !rs.isEmpty()) {
+				for (Object r : rs) {
+					Object in = ((net.minecraft.core.data.registry.recipe.entry.RecipeEntryTrommel) r).getInput();
+					if (in instanceof net.minecraft.core.data.registry.recipe.RecipeSymbol && ((net.minecraft.core.data.registry.recipe.RecipeSymbol) in).matches(st)) return true;
+				}
+				return false;
+			}
+		} catch (Throwable ignored) { }
+		return Ids.contains(Ids.TROMMEL_INPUTS, k.id);
+	}
+
+	static int burnTicks(Key k) {
+		try { return net.minecraft.core.crafting.LookupFuelFurnace.instance.getFuelYield(new ItemStack(k.id, 1, k.meta)); }
+		catch (Throwable t) { return Planner.burn(Planner.FURNACE_FUELS, k); }
+	}
+
+	public void trommels() {
+		boolean fuel = FUEL;
+		start("Chests -> trommels", () -> {
+			List<Box> all = scan(Box.Type.CHEST, Box.Type.TROMMEL);
+			List<Box> trommels = new ArrayList<>(), chests = new ArrayList<>();
+			for (Box b : all) (b.type == Box.Type.TROMMEL ? trommels : chests).add(b);
+			say("found " + chests.size() + " chests, " + trommels.size() + " trommels within " + RADIUS + " blocks");
+			if (trommels.isEmpty()) { say("no trommels nearby"); return; }
+			if (chests.isEmpty()) { say("no chests nearby"); return; }
+			Map<Key, Integer> baseline = inventoryCounts();
+			status = "checking the trommels";
+			survey(trommels);
+			status = "checking the chests";
+			survey(chests);
+			int free = freeInventorySlots();
+			Planner plan = Planner.trommels(trommels, chests, fuel, free, Bot::sifts, Bot::burnTicks);
+			for (String n : plan.notes) say("  " + n);
+			if (plan.nothingToDo()) { say("nothing to do"); return; }
+			execute(plan, chests, baseline);
+		});
 	}
 
 	// ---------------------------------------------------------------- baskets -> chests
