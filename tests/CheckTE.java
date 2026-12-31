@@ -22,7 +22,14 @@ public class CheckTE {
                 for (int s = 0; s < c.getContainerSize(); s++) { ItemStack st = c.getItem(s); if (st != null) { total += st.stackSize; sb.append(" [" + s + "]" + st.getItem().getKey() + ":" + st.getMetadata() + "x" + st.stackSize); } }
                 System.out.println("chest  " + at + " total " + total + sb);
             } else if (id.contains("furnace")) {
-                if (id.contains("blast")) { System.out.println("blast   " + at + " (not checked)"); continue; }
+                if (id.contains("blast")) {
+                    TileEntityFurnaceBlast f = new TileEntityFurnaceBlast(); f.readFromNBT(t);
+                    StringBuilder sb = new StringBuilder();
+                    String[] slot = {"in", "in2", "fuel", "out"};
+                    for (int s = 0; s < 4; s++) { ItemStack st = f.getItem(s); if (st != null) sb.append(" " + slot[s] + "=" + st.getItem().getKey() + ":" + st.getMetadata() + "x" + st.stackSize); }
+                    System.out.println("blast   " + at + sb);
+                    continue;
+                }
                 TileEntityFurnace f = new TileEntityFurnace(); f.readFromNBT(t);
                 StringBuilder sb = new StringBuilder();
                 String[] slot = {"in", "fuel", "out"};

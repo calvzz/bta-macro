@@ -10,3 +10,16 @@ W2=$(mktemp -d)/furnacetest
 python3 "$T/make_furnace_world.py" "$1" "$W2"
 python3 "$T/../macros/chest_to_furnace.py" "$W2" --fuel --collect --apply
 java -cp "$2:$C" CheckTE "$W2/dimensions/0/region/r.0.0.mcr"
+for v in plain finished; do
+  W3=$(mktemp -d)/marble_$v
+  python3 "$T/make_marble_world.py" "$1" "$W3" $v
+  if [ $v = finished ]; then python3 "$T/../macros/chest_to_furnace.py" "$W3" --material marble --collect-only --store-in white --apply
+  else python3 "$T/../macros/chest_to_furnace.py" "$W3" --material marble --fuel --collect --store-in white --apply; fi
+  java -cp "$2:$C" CheckTE "$W3/dimensions/0/region/r.0.0.mcr"
+done
+for v in plain olivine logsonly; do
+  W4=$(mktemp -d)/wood_$v
+  python3 "$T/make_wood_world.py" "$1" "$W4" $v
+  python3 "$T/../macros/chest_to_furnace.py" "$W4" --fuel --collect --apply
+  java -cp "$2:$C" CheckTE "$W4/dimensions/0/region/r.0.0.mcr"
+done

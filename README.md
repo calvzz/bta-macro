@@ -9,7 +9,7 @@ python bta_macros.py
 ```
 
 1. Pick your world folder.
-2. Press a button: **Baskets → chests**, **Limestone → furnaces** or **Basalt → furnaces**.
+2. Press a button: **Baskets → chests**, **Limestone → furnaces**, **Basalt → furnaces**, **Limestone → marble (blast furnaces)** or **Collect marble**.
 3. Check the plan it shows, then press **Do it**.
 
 The window remembers your world folder. On Linux it needs Tk (`sudo apt install python3-tk`); Windows and macOS Python already include it.
@@ -86,23 +86,49 @@ Before writing, `--apply` copies every region file it is about to change into `<
 
 ## chest_to_furnace
 
-Takes cobbled limestone (or cobbled basalt) out of the chests near you and puts it in the furnaces near you to smelt.
+Takes cobbled limestone or cobbled basalt out of the chests near you and smelts it in the furnaces near you.
+
+| `--material` | Smelts | In |
+|---|---|---|
+| `limestone` (default) | cobbled limestone → limestone | furnaces |
+| `basalt` | cobbled basalt → basalt | furnaces |
+| `marble` | cobbled limestone → marble | blast furnaces |
 
 ```
-python macros/chest_to_furnace.py "<world folder>" --fuel --collect
-python macros/chest_to_furnace.py "<world folder>" --material basalt --fuel --collect
+python macros/chest_to_furnace.py "<world folder>" --material marble --fuel --collect --store-in white
 ```
 
 Add `--apply` to do it.
 
-- **Shared out evenly.** Every furnace gets the same amount, so they all finish together. The input slot takes up to 64, and anything left stays in the chests. It takes from the nearest chests first, smallest stacks first.
-- **`--material basalt`** smelts cobbled basalt into basalt. Without it, cobbled limestone is smelted into limestone.
-- **`--fuel`** also puts coal or charcoal from the chests in each furnace: 1 per 8 blocks, topping up coal already there. A furnace burning something else, like planks, keeps its own fuel.
+- **Shared out evenly.** Every furnace gets the same amount, so they all finish together. The input slot takes up to 64, and anything left stays in the chests. It takes from the nearest chests first.
+- **`--fuel`** takes fuel from whichever chests have it, enough for what's in each furnace:
+  - **Furnaces:** charcoal blocks first, then charcoal, then nether coal blocks, nether coal, coal, coal blocks. One charcoal block smelts exactly 64.
+  - **Blast furnaces:** nether coal, then nether coal blocks. In BTA 8.0.1 blast furnaces burn only nether coal (and olivine). Charcoal and coal don't work in them. 4 nether coal smelt 64 marble.
+
+  A fuel slot already holding something else is left alone.
+- **Wood and charcoal** (furnace modes, with `--fuel`). Only furnaces that aren't running are touched, meaning nothing burning and nothing cooking; running furnaces are left alone.
+  - Charcoal sitting in an idle furnace's output slot is taken out and used as fuel for the limestone or basalt before any from the chests.
+  - Logs or planks in an idle furnace's fuel slot are taken out; that furnace gets charcoal instead.
+  - The logs taken out are smelted into more charcoal:
+    - **In a blast furnace first**, if one is free and there's olivine (or olivine blocks) in the chests to fuel it. It's twice as fast. The second input slot is kept empty, since logs plus ash would make scorched logs instead.
+    - Otherwise in a furnace that isn't doing anything else, or one already smelting logs. It's fuelled with charcoal if there is any, then planks, and if there's nothing else, some of the logs themselves: about 2 of every 5.
+  - Whatever is left over goes into chests. If the chests are full, nothing is changed at all, so nothing is ever lost.
 - **`--collect`** first moves whatever is finished in the output slots into chests: ones that already hold it, then empty ones, then any.
+- **`--collect-only`** only collects, and refills nothing. Use it once the smelting is done. It also says how much each furnace still has left to smelt.
+- **`--store-in white`** puts collected items only into chests dyed that colour. Any of the 16 dye colours works (`light_blue`, ...). If there's no chest of that colour nearby, or they're full, the items stay in the furnace. Undyed chests don't count.
 - **Skipped furnaces:**
   - a furnace smelting something else;
-  - a furnace with a different item or a full stack in its output slot. Its output wouldn't stack, so it would never smelt. `--collect` clears this.
-  - blast furnaces, which turn cobble into marble and olivine instead.
+  - a furnace with a different item, or a full stack, in its output slot, which would stop it smelting. `--collect` clears this.
+
+### How long it takes
+
+Furnaces only smelt while you're playing near them. A furnace takes 10 seconds per block, so a full stack of 64 takes about 11 minutes. A blast furnace takes 5 seconds per block, so 64 marble takes about 5½ minutes. The plan shows the time for each furnace.
+
+**Marble, start to finish:**
+
+1. Quit to the title screen, then press **Limestone → marble (blast furnaces)** and **Do it**.
+2. Load the world and stay near the blast furnaces for about 6 minutes.
+3. Quit to the title screen, then press **Collect marble** and **Do it**. The marble goes into the white dyed chests.
 
 Same options as above for `--radius`, `--pos` and `--dimension`.
 
@@ -121,5 +147,6 @@ Same options as above for `--radius`, `--pos` and `--dimension`.
 ## How it was checked
 
 - **NBT:** every chunk of a 38,734-chunk BTA world was read and written back byte for byte.
+- **marble:** a test world with white and red dyed chests and blast furnaces: one empty, one with a full stack of marble waiting, one busy. Then the real BTA 8.0.1 server was run on that world. The blast furnaces smelted the cobble into marble with the nether coal the macro had put in them. The regular furnace smelted its limestone with the charcoal block it was given. **Collect marble** then put all the marble into the white chests and none into the red one.
 - **chest_to_furnace:** run with limestone and with basalt on a test world with several furnaces: one empty, one already smelting cobble with coal, one busy with sand, one holding finished limestone, one burning planks, plus a blast furnace. BTA's own `TileEntityFurnace` loaded the result: every furnace was filled and fuelled as planned, and the busy ones were untouched.
 - **basket_to_chest:** it was run on a test world built from a real BTA world. BTA's own `TileEntityChest` and `TileEntityBasket` code then loaded the result. Every item was where the plan said it would go, with damage values intact. Dump baskets and out-of-range chests were untouched, and only the chunk holding the containers changed.

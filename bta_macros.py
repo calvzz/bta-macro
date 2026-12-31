@@ -11,11 +11,15 @@ from tkinter import filedialog, messagebox, ttk
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(os.path.expanduser('~'), '.bta_macro.json')
 
-MACROS = [   # button label, script, fixed arguments, uses furnace options
-    ('Baskets \u2192 chests', 'basket_to_chest.py', [], False),
-    ('Limestone \u2192 furnaces', 'chest_to_furnace.py', ['--material', 'limestone'], True),
-    ('Basalt \u2192 furnaces', 'chest_to_furnace.py', ['--material', 'basalt'], True),
+MACROS = [   # button label, script, fixed arguments, kind ('' / 'furnace' / 'marble' / 'collect')
+    ('Baskets \u2192 chests', 'basket_to_chest.py', [], ''),
+    ('Limestone \u2192 furnaces', 'chest_to_furnace.py', ['--material', 'limestone'], 'furnace'),
+    ('Basalt \u2192 furnaces', 'chest_to_furnace.py', ['--material', 'basalt'], 'furnace'),
+    ('Limestone \u2192 marble (blast furnaces)', 'chest_to_furnace.py', ['--material', 'marble'], 'marble'),
+    ('Collect marble', 'chest_to_furnace.py', ['--material', 'marble', '--collect-only'], 'collect'),
 ]
+COLOURS = ['any chest', 'white', 'orange', 'magenta', 'light blue', 'yellow', 'lime', 'pink', 'grey',
+           'light grey', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
 
 
 def guess_saves():
@@ -45,15 +49,20 @@ class App:
         self.radius = tk.StringVar(value=str(self.s.get('radius', 16)))
         ttk.Spinbox(o, from_=4, to=128, width=5, textvariable=self.radius).pack(side='left', padx=(4, 16))
         self.fuel = tk.BooleanVar(value=self.s.get('fuel', True))
-        ttk.Checkbutton(o, text='Add coal to furnaces', variable=self.fuel).pack(side='left', padx=(0, 16))
+        ttk.Checkbutton(o, text='Add fuel (charcoal / nether coal; swap wood for charcoal)', variable=self.fuel).pack(side='left', padx=(0, 16))
         self.collect = tk.BooleanVar(value=self.s.get('collect', True))
         ttk.Checkbutton(o, text='Collect finished items from furnaces first', variable=self.collect).pack(side='left')
+        o2 = ttk.Frame(f); o2.grid(row=2, column=0, columnspan=3, sticky='e')
+        ttk.Label(o2, text='Marble goes in:').pack(side='left')
+        self.marble_chest = tk.StringVar(value=self.s.get('marble_chest', 'white'))
+        ttk.Combobox(o2, textvariable=self.marble_chest, values=COLOURS, state='readonly', width=11).pack(side='left', padx=4)
+        ttk.Label(o2, text='dyed chests').pack(side='left')
 
         b = ttk.Frame(f); b.grid(row=3, column=0, columnspan=3, sticky='w')
         self.buttons = []
-        for label, script, args, furn in MACROS:
-            btn = ttk.Button(b, text=label, command=lambda m=(label, script, args, furn): self.preview(m))
-            btn.pack(side='left', padx=(0, 8)); self.buttons.append(btn)
+        for i, m in enumerate(MACROS):
+            btn = ttk.Button(b, text=m[0], command=lambda m=m: self.preview(m))
+            btn.grid(row=i // 3, column=i % 3, sticky='we', padx=(0, 8), pady=2); self.buttons.append(btn)
 
         self.out = tk.Text(f, width=100, height=24, font=('Courier', 10), wrap='none')
         self.out.grid(row=4, column=0, columnspan=3, sticky='nsew', pady=8)
@@ -72,7 +81,8 @@ class App:
             return {}
 
     def save(self):
-        self.s.update(world=self.world.get(), radius=self.radius.get(), fuel=self.fuel.get(), collect=self.collect.get())
+        self.s.update(world=self.world.get(), radius=self.radius.get(), fuel=self.fuel.get(), collect=self.collect.get(),
+                      marble_chest=self.marble_chest.get())
         try:
             json.dump(self.s, open(SETTINGS, 'w'))
         except OSError:
@@ -84,12 +94,14 @@ class App:
             self.world.set(d)
 
     def command(self, m, apply):
-        label, script, args, furn = m
+        label, script, args, kind = m
         cmd = [sys.executable, os.path.join(HERE, 'macros', script), self.world.get(), '--radius', self.radius.get()] + args
-        if furn and self.fuel.get():
+        if kind in ('furnace', 'marble') and self.fuel.get():
             cmd.append('--fuel')
-        if furn and self.collect.get():
+        if kind in ('furnace', 'marble') and self.collect.get():
             cmd.append('--collect')
+        if kind in ('marble', 'collect') and self.marble_chest.get() != 'any chest':
+            cmd += ['--store-in', self.marble_chest.get().replace(' ', '_')]
         if apply:
             cmd.append('--apply')
         return cmd

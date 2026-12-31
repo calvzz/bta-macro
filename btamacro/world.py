@@ -71,3 +71,34 @@ def player_position(path):
         if pos and len(pos.values) == 3:
             return tuple(pos.values), p
     return None, None
+
+
+CHEST_BLOCKS = {680: 'legacy chest', 681: 'painted legacy chest', 682: 'chest', 683: 'painted chest'}
+PAINTED_CHESTS = {681, 683}
+COLOURS = ['white', 'orange', 'magenta', 'light blue', 'yellow', 'lime', 'pink', 'grey',
+           'light grey', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
+
+
+def block_at(lvl, x, y, z):
+    """(block id, metadata) at world x, y, z inside this chunk's Level compound, for both BTA chunk layouts."""
+    lx, lz = x & 15, z & 15
+    if 'Sections' in lvl:                                # BTA 8 format: 16 sections, index (y << 8) | (z << 4) | x
+        for s in nbt.get(lvl, 'Sections').values:
+            if nbt.get(s, 'yPos') == y >> 4:
+                i = ((y & 15) << 8) | (lz << 4) | lx
+                ids, meta = nbt.get(s, 'Blocks'), nbt.get(s, 'Data')
+                return int.from_bytes(ids[2 * i:2 * i + 2], 'little'), meta[i] if meta else 0
+        return 0, 0
+    if 'Blocks' in lvl:                                  # older layout converted from b1.7.3: [x][z][y], 256 tall
+        i = (lx * 16 + lz) * 256 + y
+        ids, meta = nbt.get(lvl, 'Blocks'), nbt.get(lvl, 'Data')
+        return int.from_bytes(ids[2 * i:2 * i + 2], 'little'), meta[i] if meta else 0
+    return 0, 0
+
+
+def chest_colour(lvl, x, y, z):
+    """Dye colour of the chest at x, y, z ('white', 'red', ...), or None if it is not dyed."""
+    bid, meta = block_at(lvl, x, y, z)
+    if bid in PAINTED_CHESTS:
+        return COLOURS[(meta >> 4) & 15]
+    return None
