@@ -1,0 +1,66 @@
+# BTA Macros: the in-game mod
+
+A client mod for **BTA 8.0.1** that plays your character. It walks to your chests and furnaces, opens them,
+and clicks the slots like you would. It works in single player and on servers, and the server doesn't need it.
+Some servers don't allow macros, so check the rules first.
+
+![The macro menu](../docs/mod-menu.png)
+
+## Install
+
+1. Make a Fabric (Babric) BTA 8.0.1 instance in Prism Launcher or MultiMC. Turnip Labs' instance is at
+   <https://github.com/Turnip-Labs/bta-fabric-instance-repo>.
+2. Put `dist/bta-macro-1.0.0.jar` in the instance's `mods` folder.
+3. Start the game, load your world, and press **K**.
+
+## Using it
+
+Press **K** for the menu and pick a macro:
+
+| Button | What it does |
+|---|---|
+| Baskets -> chests | Empties the baskets near you into the chests near you. |
+| Limestone -> furnaces | Cobbled limestone from the white chests into the furnaces. |
+| Basalt -> furnaces | Cobbled basalt from the chests into the furnaces. |
+| Limestone -> marble (blast furnaces) | Cobbled limestone from the white chests into the blast furnaces, fuelled with nether coal. |
+| Collect marble -> white chests | Takes the finished marble out of the blast furnaces and puts it in the white chests. |
+
+The menu also has these settings:
+- **Fuel:** whether to fuel the furnaces. Fuel comes from the black chests, plus nether coal from any chest for blast furnaces.
+- **Collect:** take finished items out first.
+- **Radius:** 8, 16, 24 or 32 blocks.
+- **Stop.**
+
+Progress shows in chat. **Pressing a movement key, or taking damage, stops the macro at once.**
+
+All the rules are in [RULES.md](RULES.md). In short:
+- **Chests:** white chests hold the cobbled limestone and get the marble; black chests hold the charcoal.
+- **Furnaces:** only idle furnaces have their wood swapped out for charcoal.
+- **Baskets:** dump baskets are skipped.
+- **Timing:** it waits a random 0.5 to 5 seconds every time it checks inside something.
+- **Blocked paths:** if something blocks the way and there's no way around it, it logs you off.
+
+Furnaces only smelt while you're nearby: about 10 seconds per block in a furnace, and 5 seconds in a blast
+furnace. A stack of marble takes about 5½ minutes, so run **Limestone -> marble**, wait nearby, then run **Collect marble**.
+
+## What was tested
+
+- **Live tests:** the macros ran against a real BTA 8.0.1 server, with the real 8.0.1 client in a virtual
+  screen, and their results were read back from the server's saved world.
+  - **Marble:** it walked around a wall, looked in both blast furnaces and the white and black chests, and put
+    64 cobbled limestone and 4 nether coal into each. The server then smelted marble.
+  - **Limestone:** it took 6 charcoal and 10 planks out of the idle furnaces and shared 40 cobbled limestone as
+    14, 13 and 13. It fuelled each furnace with 2 of that charcoal, and the planks went into a plain chest. The
+    furnaces then smelted limestone.
+  - **Blocked path:** with the furnaces walled off, it said so in chat and logged off, and the server showed the disconnect.
+  - **Baskets:** it skipped the dump basket and moved 200 lapis and 5 limestone from the pure basket into a chest.
+  - **Menu:** K opens the menu.
+- **How the mod was hooked in:** BTA's own Fabric loader fork (`0.18.4-bta.11`) couldn't be downloaded in the
+  test machine, so those runs used a small test agent (`test/TestAgent.java`). It makes the same two calls the
+  mixins make: one at the start of each game tick, and one after the movement keys are read. Loading through
+  the real Fabric loader hasn't been tried yet; if K does nothing, say so.
+
+## Building
+
+`./build.sh` compiles it with plain `javac`. It needs the BTA client jar, a Fabric loader jar and a
+sponge-mixin jar for compiling; see the top of the script.

@@ -2,6 +2,14 @@
 
 Python macros for **Better Than Adventure 8.0.1**. They work on your world save, so they need nothing installed in the game. Python 3.8 or newer is all you need, with no extra packages.
 
+## In game: the client mod
+
+The mod in [`mod/`](mod/README.md) plays your character on a live world: it walks to your chests and furnaces and
+clicks the slots for you, in single player or on a server. Press **K** in game. The rules are in
+[`mod/RULES.md`](mod/RULES.md).
+
+The rest of this page is the older save-file version, which only works with the world closed.
+
 ## The easy way: the macro window
 
 ```
