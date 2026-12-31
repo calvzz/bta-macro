@@ -8,12 +8,24 @@ Some servers don't allow macros, so check the rules first.
 
 ## Install
 
-1. Make a Fabric (Babric) BTA 8.0.1 instance in Prism Launcher or MultiMC. Turnip Labs' instance is at
-   <https://github.com/Turnip-Labs/bta-fabric-instance-repo>.
-2. Put `bta-macro-1.0.1.jar` (download it from <https://github.com/calvzz/bta-macro/raw/main/mod/dist/bta-macro-1.0.1.jar>; that link gives the file itself) in the instance's `mods` folder.
-3. Start the game and load your world. Chat says "BTA Macros loaded". Open the menu either way:
-   - the **Macros** button above your inventory (press E), or
-   - the key, **K** by default. Change it in **Options > Controls > BTA Macros > Open BTA Macros menu**.
+The mod only loads in a **Fabric (Babric) BTA 8.0.1 instance**. The official BTA launcher, or a plain BTA
+instance, ignores the `mods` folder: no Macros button, nothing in Controls, no "loaded" message.
+
+**Easiest: import the ready-made instance** (BTA 8.0.1 + BTA's Fabric loader + this mod already in it):
+1. In Prism Launcher (or MultiMC): **Add Instance → Import**, paste this link and press OK:
+   <https://github.com/calvzz/bta-macro/raw/main/mod/dist/BTA-8.0.1-Macros-instance.zip>
+2. Launch **BTA 8.0.1 Macros**. Prism downloads BTA and the loader the first time.
+3. To keep your worlds, copy your `saves` folder into this instance (right-click it → Folder → `.minecraft`).
+
+**Or into your own Fabric BTA instance:** download
+<https://github.com/calvzz/bta-macro/raw/main/mod/dist/bta-macro-1.0.1.jar> (that link gives the file itself)
+and put it in the instance's `mods` folder.
+
+The instance files are from Turnip Labs' <https://github.com/Turnip-Labs/bta-fabric-instance-repo>.
+
+In game, chat says "BTA Macros loaded". Open the menu either way:
+- the **Macros** button above your inventory (press E), or
+- the key, **K** by default. Change it in **Options > Controls > BTA Macros > Open BTA Macros menu**.
 
 ![The Macros button above the inventory](../docs/mod-inventory-button.png)
 
