@@ -55,10 +55,13 @@ furnace. A stack of marble takes about 5½ minutes, so run **Limestone -> marble
   - **Blocked path:** with the furnaces walled off, it said so in chat and logged off, and the server showed the disconnect.
   - **Baskets:** it skipped the dump basket and moved 200 lapis and 5 limestone from the pure basket into a chest.
   - **Menu:** K opens the menu.
-- **How the mod was hooked in:** BTA's own Fabric loader fork (`0.18.4-bta.11`) couldn't be downloaded in the
-  test machine, so those runs used a small test agent (`test/TestAgent.java`). It makes the same two calls the
-  mixins make: one at the start of each game tick, and one after the movement keys are read. Loading through
-  the real Fabric loader hasn't been tried yet; if K does nothing, say so.
+- **Real loader:** the jar was also run through BTA's own Fabric loader (`0.18.4-bta.11`), the same one a
+  Turnip Labs BTA instance uses. On joining a world, chat says "BTA Macros loaded. Press K for the menu."
+  A single quick tap of K opens the menu, and clicking **Limestone -> marble** filled both blast furnaces,
+  which then made marble.
+
+If K does nothing and you don't see the "loaded" message, the mod isn't being loaded. Check that the
+instance is a Fabric (Babric) one and that the jar is in its `mods` folder.
 
 ## Building
 
