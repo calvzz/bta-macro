@@ -10,7 +10,7 @@ Some servers don't allow macros, so check the rules first.
 
 1. Make a Fabric (Babric) BTA 8.0.1 instance in Prism Launcher or MultiMC. Turnip Labs' instance is at
    <https://github.com/Turnip-Labs/bta-fabric-instance-repo>.
-2. Put `bta-macro-1.0.1.jar` from the [Releases page](https://github.com/calvzz/bta-macro/releases/latest) (click the file name under Assets) in the instance's `mods` folder.
+2. Put `bta-macro-1.0.1.jar` (download it from <https://github.com/calvzz/bta-macro/raw/main/mod/dist/bta-macro-1.0.1.jar>; that link gives the file itself) in the instance's `mods` folder.
 3. Start the game and load your world. Chat says "BTA Macros loaded". Open the menu either way:
    - the **Macros** button above your inventory (press E), or
    - the key, **K** by default. Change it in **Options > Controls > BTA Macros > Open BTA Macros menu**.
