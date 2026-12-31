@@ -2,6 +2,20 @@
 
 Python macros for **Better Than Adventure 8.0.1**. They work on your world save, so they need nothing installed in the game. Python 3.8 or newer is all you need, with no extra packages.
 
+## The easy way: the macro window
+
+```
+python bta_macros.py
+```
+
+1. Pick your world folder.
+2. Press a button: **Baskets → chests**, **Limestone → furnaces** or **Basalt → furnaces**.
+3. Check the plan it shows, then press **Do it**.
+
+The window remembers your world folder. On Linux it needs Tk (`sudo apt install python3-tk`); Windows and macOS Python already include it.
+
+![The macro window](docs/window.png)
+
 **Close the world before running a macro** (quit to the title screen, or exit the game). The game keeps the world in memory, so it would overwrite the changes when it saves.
 
 ## basket_to_chest
@@ -70,6 +84,28 @@ plan:
 
 Before writing, `--apply` copies every region file it is about to change into `<world>/macro_backups/<date-time>/`. To undo, close the world and copy those files back into `dimensions/0/region/`.
 
+## chest_to_furnace
+
+Takes cobbled limestone (or cobbled basalt) out of the chests near you and puts it in the furnaces near you to smelt.
+
+```
+python macros/chest_to_furnace.py "<world folder>" --fuel --collect
+python macros/chest_to_furnace.py "<world folder>" --material basalt --fuel --collect
+```
+
+Add `--apply` to do it.
+
+- **Shared out evenly.** Every furnace gets the same amount, so they all finish together. The input slot takes up to 64, and anything left stays in the chests. It takes from the nearest chests first, smallest stacks first.
+- **`--material basalt`** smelts cobbled basalt into basalt. Without it, cobbled limestone is smelted into limestone.
+- **`--fuel`** also puts coal or charcoal from the chests in each furnace: 1 per 8 blocks, topping up coal already there. A furnace burning something else, like planks, keeps its own fuel.
+- **`--collect`** first moves whatever is finished in the output slots into chests: ones that already hold it, then empty ones, then any.
+- **Skipped furnaces:**
+  - a furnace smelting something else;
+  - a furnace with a different item or a full stack in its output slot. Its output wouldn't stack, so it would never smelt. `--collect` clears this.
+  - blast furnaces, which turn cobble into marble and olivine instead.
+
+Same options as above for `--radius`, `--pos` and `--dimension`.
+
 ## Layout
 
 - `btamacro/`: shared code for macros.
@@ -77,10 +113,13 @@ Before writing, `--apply` copies every region file it is about to change into `<
   - `region.py` reads and rewrites chunks in region files.
   - `world.py` finds containers and your saved position.
   - `items.py` + `items.tsv` hold all 647 BTA 8.0.1 items with names and stack sizes, dumped from the game (`tests/ItemDump.java`).
+- `btamacro/containers.py`: chests and furnaces as slot lists (take, put, write back).
 - `macros/`: one script per macro.
-- `tests/`: build a test world, then check the result with BTA's own chest and basket code (`run_test.sh`, which needs a BTA 8.0.1 jar).
+- `bta_macros.py`: the window with a button per macro.
+- `tests/`: build test worlds, then check the result with BTA's own chest, basket and furnace code (`run_test.sh`, which needs a BTA 8.0.1 jar).
 
 ## How it was checked
 
 - **NBT:** every chunk of a 38,734-chunk BTA world was read and written back byte for byte.
-- **The macro:** it was run on a test world built from a real BTA world. BTA's own `TileEntityChest` and `TileEntityBasket` code then loaded the result. Every item was where the plan said it would go, with damage values intact. Dump baskets and out-of-range chests were untouched, and only the chunk holding the containers changed.
+- **chest_to_furnace:** run with limestone and with basalt on a test world with several furnaces: one empty, one already smelting cobble with coal, one busy with sand, one holding finished limestone, one burning planks, plus a blast furnace. BTA's own `TileEntityFurnace` loaded the result: every furnace was filled and fuelled as planned, and the busy ones were untouched.
+- **basket_to_chest:** it was run on a test world built from a real BTA world. BTA's own `TileEntityChest` and `TileEntityBasket` code then loaded the result. Every item was where the plan said it would go, with damage values intact. Dump baskets and out-of-range chests were untouched, and only the chunk holding the containers changed.
