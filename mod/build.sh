@@ -4,7 +4,7 @@
 #   BTA_CLIENT=.../client.jar FABRIC_LOADER=.../fabric-loader.jar MIXIN=.../sponge-mixin.jar LWJGL=.../lwjgl-3.3.3.jar ./build.sh
 set -e
 cd "$(dirname "$0")"
-VERSION=1.0.0
+VERSION=1.0.1
 rm -rf build && mkdir -p build/classes dist
 javac -proc:none --release 17 -cp "$BTA_CLIENT:$FABRIC_LOADER:$MIXIN:$LWJGL" -d build/classes $(find src/main/java -name '*.java')
 cp -r src/main/resources/* build/classes/
