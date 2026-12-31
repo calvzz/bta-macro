@@ -36,13 +36,41 @@ def saves_folders():
         if os.path.isdir(inst):
             for i in os.listdir(inst):
                 roots += [os.path.join(inst, i, '.minecraft'), os.path.join(inst, i, 'minecraft')]
-    return [os.path.join(r, 'saves') for r in roots if os.path.isdir(os.path.join(r, 'saves'))]
+    found = [os.path.join(r, 'saves') for r in roots if os.path.isdir(os.path.join(r, 'saves'))]
+    return found or search_saves()
 
 
-def current_world():
-    """The world you are playing (or played last): the one whose save files changed most recently."""
+SKIP = {'node_modules', '.git', 'Packages', 'Temp', 'tmp', 'cache', 'Cache', 'assets', 'libraries', 'versions',
+        'Windows', 'Program Files', 'Program Files (x86)', '$Recycle.Bin', 'AppData'}
+
+
+def search_saves(max_depth=5):
+    """Look wider for a 'saves' folder with a world in it, for launchers that keep the game somewhere else."""
+    home = os.path.expanduser('~')
+    bases = [os.environ.get('APPDATA', ''), os.environ.get('LOCALAPPDATA', ''), home]
+    out = []
+    for base in bases:
+        if not base or not os.path.isdir(base):
+            continue
+        start = base.rstrip(os.sep).count(os.sep)
+        for d, subs, _ in os.walk(base):
+            depth = d.rstrip(os.sep).count(os.sep) - start
+            if os.path.basename(d) == 'saves':
+                if any(os.path.isfile(os.path.join(d, w, 'level.dat')) for w in os.listdir(d)):
+                    out.append(d)
+                subs[:] = []
+                continue
+            subs[:] = [x for x in subs if x not in SKIP and not (depth > 0 and x.startswith('.') and x != '.minecraft')] if depth < max_depth else []
+    return sorted(set(out))
+
+
+def current_world(chosen=None):
+    """The world you are playing (or played last): the one whose save files changed most recently.
+    chosen: a world folder or saves folder you picked yourself, used first."""
+    if chosen and os.path.isfile(os.path.join(chosen, 'level.dat')):
+        return chosen
     best, when = None, 0
-    for saves in saves_folders():
+    for saves in ([chosen] if chosen and os.path.isdir(chosen) else []) or saves_folders():
         for name in os.listdir(saves):
             w = os.path.join(saves, name)
             if not os.path.isfile(os.path.join(w, 'level.dat')):
@@ -64,6 +92,7 @@ class App:
         self.world_label = ttk.Label(f, text='')
         self.world_label.grid(row=1, column=0, columnspan=3, sticky='w')
         self.find_world()
+        ttk.Button(f, text='Choose world folder...', command=self.choose_world).grid(row=0, column=2, sticky='e')
 
         o = ttk.Frame(f); o.grid(row=2, column=0, columnspan=3, sticky='w', pady=8)
         ttk.Label(o, text='Search radius:').pack(side='left')
@@ -73,7 +102,7 @@ class App:
         ttk.Checkbutton(o, text='Add fuel (charcoal / nether coal; swap wood for charcoal)', variable=self.fuel).pack(side='left', padx=(0, 16))
         self.collect = tk.BooleanVar(value=self.s.get('collect', True))
         ttk.Checkbutton(o, text='Collect finished items from furnaces first', variable=self.collect).pack(side='left')
-        o2 = ttk.Frame(f); o2.grid(row=1, column=0, columnspan=3, sticky='e')
+        o2 = ttk.Frame(f); o2.grid(row=0, column=0, columnspan=2, sticky='w')
         ttk.Label(o2, text='Marble goes in:').pack(side='left')
         self.marble_chest = tk.StringVar(value=self.s.get('marble_chest', 'white'))
         ttk.Combobox(o2, textvariable=self.marble_chest, values=COLOURS, state='readonly', width=11).pack(side='left', padx=4)
@@ -111,10 +140,24 @@ class App:
 
     def find_world(self):
         """Use the world you are in: BTA_WORLD if set (for testing), otherwise the most recently played one."""
-        self.world = os.environ.get('BTA_WORLD') or current_world()
-        self.world_label.config(text='World: %s' % os.path.basename(self.world) if self.world else
-                                'No BTA world found. Start BTA and load your world, then press a button again.')
+        self.world = os.environ.get('BTA_WORLD') or current_world(self.s.get('world_dir'))
+        self.world_label.config(text='World: %s   (%s)' % (os.path.basename(self.world), os.path.dirname(self.world)) if self.world else
+                                'No single-player world found. Press "Choose world folder..." and pick it.\n'
+                                'On a server there is no save on your PC: use the in-game mod (Macros button in your inventory).')
         return self.world
+
+    def choose_world(self):
+        from tkinter import filedialog
+        d = filedialog.askdirectory(title='Pick your world folder (the one with level.dat), or your saves folder')
+        if not d:
+            return
+        d = os.path.normpath(d)
+        if not os.path.isfile(os.path.join(d, 'level.dat')) and os.path.basename(d) != 'saves' and os.path.isdir(os.path.join(d, 'saves')):
+            d = os.path.join(d, 'saves')   # picked the game folder: use its saves
+        self.s['world_dir'] = d
+        self.save()
+        if not self.find_world():
+            messagebox.showwarning('BTA macros', 'There is no world (a folder with level.dat) in\n%s' % d)
 
     def command(self, m, apply):
         label, script, args, kind = m

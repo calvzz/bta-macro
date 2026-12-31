@@ -21,6 +21,11 @@ python bta_macros.py
 
 It finds your world by itself: whichever BTA world you played most recently, in your `.minecraft` or in a Prism / MultiMC instance. Its name is shown at the top. On Linux it needs Tk (`sudo apt install python3-tk`); Windows and macOS Python already include it.
 
+If it says **No single-player world found**:
+- **On a server:** there's no save on your PC, so these Python macros can't work. Use the in-game mod instead.
+- **Saves somewhere unusual:** press **Choose world folder...** and pick your world folder (the one with
+  `level.dat`), your `saves` folder, or the game folder. It remembers your choice.
+
 ![The macro window](docs/window.png)
 
 **Close the world before running a macro** (quit to the title screen, or exit the game). The game keeps the world in memory, so it would overwrite the changes when it saves.
