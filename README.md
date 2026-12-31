@@ -8,11 +8,10 @@ Python macros for **Better Than Adventure 8.0.1**. They work on your world save,
 python bta_macros.py
 ```
 
-1. Pick your world folder.
-2. Press a button: **Baskets → chests**, **Limestone → furnaces**, **Basalt → furnaces**, **Limestone → marble (blast furnaces)** or **Collect marble**.
-3. Check the plan it shows, then press **Do it**.
+1. Press a button: **Baskets → chests**, **Limestone → furnaces**, **Basalt → furnaces**, **Limestone → marble (blast furnaces)** or **Collect marble**.
+2. Check the plan it shows, then press **Do it**.
 
-The window remembers your world folder. On Linux it needs Tk (`sudo apt install python3-tk`); Windows and macOS Python already include it.
+It finds your world by itself: whichever BTA world you played most recently, in your `.minecraft` or in a Prism / MultiMC instance. Its name is shown at the top. On Linux it needs Tk (`sudo apt install python3-tk`); Windows and macOS Python already include it.
 
 ![The macro window](docs/window.png)
 

@@ -6,7 +6,7 @@ Close the world in BTA first (quit to the title screen).
 """
 import json, os, subprocess, sys, threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = os.path.join(os.path.expanduser('~'), '.bta_macro.json')
@@ -22,13 +22,35 @@ COLOURS = ['any chest', 'white', 'orange', 'magenta', 'light blue', 'yellow', 'l
            'light grey', 'cyan', 'purple', 'blue', 'brown', 'green', 'red', 'black']
 
 
-def guess_saves():
-    for p in (os.path.join(os.environ.get('APPDATA', ''), '.minecraft', 'saves'),
-              os.path.expanduser('~/Library/Application Support/minecraft/saves'),
-              os.path.expanduser('~/.minecraft/saves')):
-        if os.path.isdir(p):
-            return p
-    return os.path.expanduser('~')
+def saves_folders():
+    """Every saves folder BTA might use: plain .minecraft, and Prism / MultiMC / PolyMC / ATLauncher instances."""
+    home, appdata = os.path.expanduser('~'), os.environ.get('APPDATA', '')
+    roots = [os.path.join(appdata, '.minecraft'), os.path.join(home, 'Library', 'Application Support', 'minecraft'),
+             os.path.join(home, '.minecraft')]
+    launchers = [os.path.join(appdata, n) for n in ('PrismLauncher', 'MultiMC', 'PolyMC', 'ATLauncher')] + \
+                [os.path.join(home, '.local', 'share', n) for n in ('PrismLauncher', 'multimc', 'PolyMC')] + \
+                [os.path.join(home, 'Library', 'Application Support', n) for n in ('PrismLauncher', 'MultiMC', 'PolyMC')] + \
+                [os.path.join(home, n) for n in ('MultiMC', 'PrismLauncher')]
+    for l in launchers:
+        inst = os.path.join(l, 'instances')
+        if os.path.isdir(inst):
+            for i in os.listdir(inst):
+                roots += [os.path.join(inst, i, '.minecraft'), os.path.join(inst, i, 'minecraft')]
+    return [os.path.join(r, 'saves') for r in roots if os.path.isdir(os.path.join(r, 'saves'))]
+
+
+def current_world():
+    """The world you are playing (or played last): the one whose save files changed most recently."""
+    best, when = None, 0
+    for saves in saves_folders():
+        for name in os.listdir(saves):
+            w = os.path.join(saves, name)
+            if not os.path.isfile(os.path.join(w, 'level.dat')):
+                continue
+            t = max(os.path.getmtime(os.path.join(w, f)) for f in ('level.dat', 'session.lock') if os.path.exists(os.path.join(w, f)))
+            if t > when:
+                best, when = w, t
+    return best
 
 
 class App:
@@ -39,10 +61,9 @@ class App:
         self.pending = None
 
         f = ttk.Frame(root, padding=10); f.pack(fill='both', expand=True)
-        ttk.Label(f, text='World folder (the one with level.dat):').grid(row=0, column=0, columnspan=3, sticky='w')
-        self.world = tk.StringVar(value=self.s.get('world', ''))
-        ttk.Entry(f, textvariable=self.world, width=70).grid(row=1, column=0, columnspan=2, sticky='we')
-        ttk.Button(f, text='Browse\u2026', command=self.browse).grid(row=1, column=2, padx=(6, 0))
+        self.world_label = ttk.Label(f, text='')
+        self.world_label.grid(row=1, column=0, columnspan=3, sticky='w')
+        self.find_world()
 
         o = ttk.Frame(f); o.grid(row=2, column=0, columnspan=3, sticky='w', pady=8)
         ttk.Label(o, text='Search radius:').pack(side='left')
@@ -52,7 +73,7 @@ class App:
         ttk.Checkbutton(o, text='Add fuel (charcoal / nether coal; swap wood for charcoal)', variable=self.fuel).pack(side='left', padx=(0, 16))
         self.collect = tk.BooleanVar(value=self.s.get('collect', True))
         ttk.Checkbutton(o, text='Collect finished items from furnaces first', variable=self.collect).pack(side='left')
-        o2 = ttk.Frame(f); o2.grid(row=2, column=0, columnspan=3, sticky='e')
+        o2 = ttk.Frame(f); o2.grid(row=1, column=0, columnspan=3, sticky='e')
         ttk.Label(o2, text='Marble goes in:').pack(side='left')
         self.marble_chest = tk.StringVar(value=self.s.get('marble_chest', 'white'))
         ttk.Combobox(o2, textvariable=self.marble_chest, values=COLOURS, state='readonly', width=11).pack(side='left', padx=4)
@@ -81,21 +102,23 @@ class App:
             return {}
 
     def save(self):
-        self.s.update(world=self.world.get(), radius=self.radius.get(), fuel=self.fuel.get(), collect=self.collect.get(),
+        self.s.update(radius=self.radius.get(), fuel=self.fuel.get(), collect=self.collect.get(),
                       marble_chest=self.marble_chest.get())
         try:
             json.dump(self.s, open(SETTINGS, 'w'))
         except OSError:
             pass
 
-    def browse(self):
-        d = filedialog.askdirectory(initialdir=self.world.get() or guess_saves(), title='Pick your world folder')
-        if d:
-            self.world.set(d)
+    def find_world(self):
+        """Use the world you are in: BTA_WORLD if set (for testing), otherwise the most recently played one."""
+        self.world = os.environ.get('BTA_WORLD') or current_world()
+        self.world_label.config(text='World: %s' % os.path.basename(self.world) if self.world else
+                                'No BTA world found. Start BTA and load your world, then press a button again.')
+        return self.world
 
     def command(self, m, apply):
         label, script, args, kind = m
-        cmd = [sys.executable, os.path.join(HERE, 'macros', script), self.world.get(), '--radius', self.radius.get()] + args
+        cmd = [sys.executable, os.path.join(HERE, 'macros', script), self.world, '--radius', self.radius.get()] + args
         if kind in ('furnace', 'marble') and self.fuel.get():
             cmd.append('--fuel')
         if kind in ('furnace', 'marble') and self.collect.get():
@@ -121,9 +144,7 @@ class App:
         self.out.delete('1.0', 'end'); self.out.insert('end', text)
 
     def preview(self, m):
-        w = self.world.get()
-        if not os.path.isfile(os.path.join(w, 'level.dat')):
-            messagebox.showerror('BTA macros', 'Pick your world folder first: the one with level.dat in it.')
+        if not self.find_world():
             return
         self.save(); self.busy(True)
         self.status.config(text='Working out "%s"\u2026' % m[0])
